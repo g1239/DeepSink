@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>Anchored and Aging: A Deep Dive into What Attention Sinks Do in Next-Scale Visual Autoregression</title>
+  <meta name="description" content="Attention sinks in next-scale visual autoregression are anchored and aging: early sinks are fixed by the model's grid yet carry image content, and each frozen KV cache we follow, from 4×4 to 24×24, shifts scale by scale from synthesizing new content to referencing what the image already contains.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Anchored and Aging: A Deep Dive into What Attention Sinks Do in Next-Scale Visual Autoregression">
+  <meta property="og:description" content="Attention sinks in next-scale visual autoregression are anchored and aging: early sinks are fixed by the model's grid yet carry image content, and each frozen KV cache we follow, from 4×4 to 24×24, shifts scale by scale from synthesizing new content to referencing what the image already contains.">
+  <meta property="og:url" content="https://g1239.github.io/DeepSink/">
+  <meta property="og:image" content="https://g1239.github.io/DeepSink/static/media/overview.webp">
+  <meta property="og:image:alt" content="An overview of attention sinks in next-scale image generation">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Anchored and Aging: A Deep Dive into What Attention Sinks Do in Next-Scale Visual Autoregression">
+  <meta name="twitter:description" content="Attention sinks in next-scale visual autoregression are anchored and aging: early sinks are fixed by the model's grid yet carry image content, and each frozen KV cache we follow, from 4×4 to 24×24, shifts scale by scale from synthesizing new content to referencing what the image already contains.">
+  <meta name="twitter:image" content="https://g1239.github.io/DeepSink/static/media/overview.webp">
+  <meta name="twitter:image:alt" content="An overview of attention sinks in next-scale image generation">
+  <link rel="stylesheet" href="./static/css/bulma.min.css">
+  <link rel="stylesheet" href="./static/css/index.css">
+  <script defer src="./static/js/site.js"></script>
+  <script type="module" src="./static/js/head-browser.mjs"></script>
+</head>
+<body>
+<main>
+  <section class="hero publication-header">
+    <div class="hero-body">
+      <div class="container">
+        <div class="publication-title-group has-text-centered">
+          <h1 class="title publication-title"><span>Anchored and Aging:</span> <span>A Deep Dive into What Attention Sinks Do in Next-Scale Visual Autoregression</span></h1>
+          <p class="publication-subtitle">Attention sinks in next-scale visual autoregression are anchored and aging: early sinks are fixed by the model's grid yet carry image content, and each frozen KV cache we follow, from 4×4 to 24×24, shifts scale by scale from synthesizing new content to referencing what the image already contains.</p>
+          <p class="publication-authors"><span class="author-block">Ziyang Wang<sup>1</sup></span>,
+            <span class="author-block">Chenxu Yao<sup>1</sup></span>,
+            <span class="author-block">Yu Tian<sup>2</sup></span>,
+            <span class="author-block">Qixi Lu<sup>3</sup></span>,
+            <span class="author-block">Lei Huang<sup>1</sup></span>,
+            <span class="author-block">Xinyi Zeng<sup>4</sup></span>,
+            <span class="author-block">Xianlin Zhang<sup>1</sup></span>,
+            <span class="author-block">Xiang Gao<sup>1</sup></span>,
+            <span class="author-block">Jiahao Zhu<sup>1</sup></span>,
+            <span class="author-block">Xuling Zhang<sup>2</sup></span>,
+            <span class="author-block">Xueming Li<sup>1</sup></span>,
+            <span class="author-block">Yue Zhang<sup>1</sup></span></p>
+          <ul class="publication-affiliations" aria-label="Affiliations">
+            <li><sup>1</sup> Beijing University of Posts and Telecommunications</li>
+            <li><sup>2</sup> Qihoo 360</li>
+            <li><sup>3</sup> Beijing Language and Culture University</li>
+            <li><sup>4</sup> Tsinghua University</li>
+          </ul>
+          <div class="publication-links buttons is-centered">
+            <a class="button is-rounded" data-link="arxiv" aria-disabled="true">arXiv</a>
+            <a class="button is-rounded" data-link="code" aria-disabled="true">Code</a>
+            <a class="button is-rounded" data-link="data" aria-disabled="true">Data</a>
+            <a class="button is-rounded" data-link="video" hidden>Video</a>
+            <a class="button is-rounded browser-link" href="#head-browser">Head browser</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="hero teaser" aria-label="Paper overview">
+    <div class="hero-body">
+      <div class="container">
+        <figure class="paper-figure">
+          <img src="./static/media/overview.webp" width="990" height="632" fetchpriority="high"
+               alt="Figure 1. An overview of how early attention sinks differ from later sinks, stay anchored to the grid, and carry a reference to existing image content.">
+          <figcaption>Attention sinks in next-scale generation. At left, each scale writes K/V once for every finer scale to read. (A) At the final step, the newest grid leads in count and the first two scales in mass. (B) Early sinks stay fixed when the image is mirrored and move when the query phase is mirrored, yet still carry image content. (C) As the frozen cache ages, its sinks build a coarse reference to existing image content.</figcaption>
+        </figure>
+        <p class="tagline">In next-scale image generators, attention sinks are not idle outlets. They are where the model reads back its own past.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section abstract-section" aria-labelledby="abstract-title">
+    <div class="container prose">
+      <h2 id="abstract-title" class="title">Abstract</h2>
+      <p>Attention sinks are tokens that draw a disproportionate share of attention. Frontier LLMs now handle them by design, after their sinks were dissected. Next-scale visual autoregression, a leading route to image generation, needs the same groundwork. It also makes sinks easier to isolate. A 1D sequence ties position, write time and content together. Next-scale prediction separates them: each scale occupies a 2D grid whose cells are free to hold different image content, and its KV cache is written once and read by every finer scale. Prior studies locate sinks and test how generation reacts to perturbations. Caching methods keep the earliest scales, but why this works remains open. Tools built for LLM sinks can mislead here because one softmax normalizes over scales of very different sizes. We build an analysis lens with separate controls for position, write time and content. Across all 512 heads of Infinity-2B, it shows that sinks are anchored and aging. Early sinks follow the model's grid when the image content moves, and they still carry image content. As finer scales are added, each frozen cache we follow, from 4x4 to 24x24, shifts step by step from synthesizing new content to serving as a coarse reference to what the image already contains. The same pattern holds in four further next-scale models (Infinity-8B, STAR, Switti and the autoregressive-diffusion hybrid HART), with a model-specific grid beyond which the sinks no longer lead in carrying the reference. Sinks in next-scale models are thus not idle outlets but where the model reads back its own past, a prior that future architectures for next-scale prediction should build on.</p>
+    </div>
+  </section>
+
+  <section class="section findings-section" aria-labelledby="findings-title">
+    <div class="container">
+      <h2 id="findings-title" class="title">Three findings</h2>
+      <article class="finding finding-count">
+        <div class="finding-text">
+          <h3>Sink count and mass tell different stories.</h3>
+          <p>Early and later sinks are different objects. Count the sinks and the newest grid dominates; weigh them and the two earliest scales (1×1, 2×2) still hold 65–69% of all sink mass at the final step, with only 7–8% of the count. One early sink weighs 41–47 times a current-scale sink, and the two kinds come mainly from different layers (24–31 vs. 0–7).</p>
+        </div>
+        <figure class="finding-media">
+          <img src="./static/media/finding1-countmass.webp" loading="lazy" width="1200" height="900"
+               alt="At the final step, 1×1 and 2×2 account for 65–69% of sink mass and 7–8% of sink count.">
+        </figure>
+      </article>
+      <article class="finding finding-flip">
+        <div class="finding-text">
+          <h3>Early sinks are anchored to the grid.</h3>
+          <p>Mirror the image and the 2×2 sinks stay put: a sink's original cell predicts its attention after the flip better than the mirror cell on 96/96 prompts; mirror the query's RoPE phase and they move (192/192). Yet they are not empty: 9.2% of the scale's slots carry 60% of its transferable content effect.</p>
+        </div>
+        <figure class="finding-media" data-animation="flip">
+          <img src="./static/media/post-03-anchored.webp" loading="lazy" width="1080" height="1350"
+               alt="The 2×2 sink stays in the same cell when the image is mirrored.">
+        </figure>
+      </article>
+      <article class="finding finding-aging">
+        <div class="finding-text">
+          <h3>Frozen caches age as the image grows.</h3>
+          <p>Every frozen cache from 4×4 to 24×24 ages: its alignment with new content falls from 0.62–0.73 at birth to 0.03–0.29 at the last step, while its alignment with a coarse view of what the image already contains reaches 0.69–0.98. Up to 16×16, the sinks carry this reference.</p>
+        </div>
+        <figure class="finding-media" data-animation="aging">
+          <img src="./static/media/post-04-aging.webp" loading="lazy" width="1080" height="1350"
+               alt="Across read steps, frozen caches align less with new content and more with a coarse view of existing content.">
+        </figure>
+      </article>
+    </div>
+  </section>
+
+  <section class="section browser-section" id="head-browser" aria-labelledby="browser-title">
+    <div class="container">
+      <header class="section-heading">
+        <h2 id="browser-title" class="title">Attention head browser</h2>
+        <p>Pick one of 512 Infinity-2B heads to trace its sinks across scales and compare a mirrored image.</p>
+      </header>
+      <p class="browser-status" id="browser-status" role="status">Loading head data…</p>
+      <noscript><p class="browser-status">Enable JavaScript to use the head browser.</p></noscript>
+      <div class="explorer" id="explorer" hidden>
+        <section class="browser-panel selector-panel" aria-labelledby="selector-title">
+          <h3 id="selector-title">Layer × head</h3>
+          <label class="control-label" for="summary">Color by</label>
+          <div class="select is-fullwidth">
+            <select id="summary">
+              <option value="early">Early sink mass</option>
+              <option value="stays">2×2 stays score</option>
+            </select>
+          </div>
+          <div class="head-inputs">
+            <label for="layer">Layer <input class="input" id="layer" type="number" min="0" max="31" value="27"></label>
+            <label for="head">Head <input class="input" id="head" type="number" min="0" max="15" value="4"></label>
+          </div>
+          <div class="head-grid" id="head-grid" role="grid" aria-rowcount="32" aria-colcount="16" aria-label="Layers as rows and heads as columns" aria-describedby="summary-note"></div>
+          <div class="selector-legend">
+            <span class="zero-key"><i aria-hidden="true"></i>0</span><span class="legend-swatches" aria-hidden="true"></span><span id="summary-max">40%+</span>
+            <span class="legend-unavailable" hidden><i aria-hidden="true"></i> No value</span>
+          </div>
+          <p class="chart-note" id="summary-note"></p>
+          <p class="selection-value" id="selection-value" aria-live="polite"></p>
+        </section>
+
+        <div class="browser-views">
+          <div class="browser-panel shared-controls" aria-label="Shared view controls">
+            <label class="step-control" for="step">
+              <span>Read step <output id="step-value" for="step">4</output></span>
+              <input type="range" id="step" min="0" max="12" value="4">
+            </label>
+            <label class="cfg-control" for="cfg">
+              <span>CFG branch</span>
+              <span class="select is-fullwidth">
+                <select id="cfg"><option value="0">Conditional</option><option value="1">Unconditional</option></select>
+              </span>
+            </label>
+          </div>
+
+          <section class="browser-panel census-panel" aria-labelledby="census-title">
+            <div class="panel-heading-row">
+              <h3 id="census-title">Sinks across scales</h3>
+              <div class="dataset-toggle" role="group" aria-label="Census dataset">
+                <button type="button" data-dataset="COCO-96" aria-pressed="true">COCO-96</button>
+                <button type="button" data-dataset="Parti-96" aria-pressed="false">Parti-96</button>
+              </div>
+            </div>
+            <p class="chart-note" id="bar-caption">Sink mass (% of all attention) by source grid</p>
+            <div class="bar-chart" id="bar-chart"></div>
+            <p class="bar-detail" id="bar-detail" aria-live="polite"></p>
+            <p class="chart-note">Mean over 96 inputs per dataset.</p>
+            <div class="heatmap-layout">
+              <div class="heatmap-copy">
+                <h4>Across read steps</h4>
+                <p class="chart-note">Select a row to change the read step.</p>
+                <div class="heatmap-legend">
+                  <span class="zero-key"><i aria-hidden="true"></i>0</span><span class="legend-swatches" aria-hidden="true"></span><span id="heat-max"></span>
+                </div>
+              </div>
+              <div id="heatmap"></div>
+            </div>
+          </section>
+
+          <section class="browser-panel flip-panel" aria-labelledby="flip-title">
+            <div class="panel-heading-row">
+              <h3 id="flip-title">Mirror the image</h3>
+              <span class="dataset-note">Parti-96</span>
+            </div>
+            <p class="chart-note flip-provenance">From a separate all-head capture: 96 Parti prompts, each image and its left–right mirror re-encoded.</p>
+            <p class="chart-note">Attention per cell (% of all attention)</p>
+            <p class="chart-note strongest-legend" id="strongest-legend" hidden>outline: cell with the highest mean attention</p>
+            <div class="flip-columns" id="flip-maps">
+              <div><h4>Identity</h4><div class="cell-maps" id="identity-maps"></div></div>
+              <div><h4>Left–right mirror</h4><div class="cell-maps" id="mirror-maps"></div></div>
+            </div>
+            <p class="chart-note flip-scale" id="flip-scale"></p>
+            <p class="chart-note" id="cell-detail" aria-live="polite" hidden></p>
+            <p class="flip-result" id="flip-result" aria-live="polite"></p>
+          </section>
+        </div>
+      </div>
+      <div class="browser-notes">
+        <p>Paper’s frozen-head result: the same cell is closer on 96/96 prompts.</p>
+        <p>This browser’s flip view uses a separate all-head capture of 96 Parti prompts, with each image and its left–right mirror re-encoded. The Parti census uses generated histories; per-head values are descriptive.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section takeaway-section" aria-labelledby="takeaway-title">
+    <div class="container prose">
+      <h2 id="takeaway-title" class="title">Engineering takeaway</h2>
+      <ul>
+        <li><strong>Cache compression must retain the early scales.</strong> They hold most of the sink mass (65–69%), carry image content, and, together with the next few coarse scales, provide a reference for later scales to read back.</li>
+        <li><strong>gpt-oss-style sink bias and gated attention cannot be carried over directly.</strong> These designs assume sinks are idle outlets. In next-scale models the sinks carry content. In a tiny next-scale model trained under the same conditions, a learnable sink bias received only 0.14% of the attention. The early scales still held 39–48% of sink mass, and zeroing their values did not become cheaper.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="section" id="BibTeX" aria-labelledby="bibtex-title">
+    <div class="container prose">
+      <div class="bibtex-heading">
+        <h2 id="bibtex-title" class="title">BibTeX</h2>
+        <button class="button is-small is-rounded" type="button" id="copy-bibtex">Copy BibTeX</button>
+      </div>
+      <pre><code id="citation">@article{wang2026anchored,
+  title={Anchored and Aging: A Deep Dive into What Attention Sinks Do in Next-Scale Visual Autoregression},
+  author={Wang, Ziyang and Yao, Chenxu and Tian, Yu and Lu, Qixi and Huang, Lei and Zeng, Xinyi and Zhang, Xianlin and Gao, Xiang and Zhu, Jiahao and Zhang, Xuling and Li, Xueming and Zhang, Yue},
+  journal={arXiv preprint arXiv:XXXX.XXXXX},
+  year={2026}
+}</code></pre>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="container prose">
+    <p>Adapted from the <a href="https://nerfies.github.io/">Nerfies</a> <a href="https://github.com/nerfies/nerfies.github.io">project page template</a>, licensed under <a rel="license" href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
+  </div>
+</footer>
+</body>
+</html>

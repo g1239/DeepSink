@@ -1,0 +1,257 @@
+{
+  "schema": "deepsink.flip-heads.v1",
+  "binary": "flip-heads.bin",
+  "byte_order": "little",
+  "order": "C",
+  "views": [
+    "identity",
+    "lr"
+  ],
+  "cfg": [
+    "conditional",
+    "unconditional"
+  ],
+  "n_inputs": 96,
+  "input_ids": [
+    "parti-confirmation-row-0005",
+    "parti-confirmation-row-0022",
+    "parti-confirmation-row-0023",
+    "parti-confirmation-row-0030",
+    "parti-confirmation-row-0049",
+    "parti-confirmation-row-0050",
+    "parti-confirmation-row-0053",
+    "parti-confirmation-row-0099",
+    "parti-confirmation-row-0125",
+    "parti-confirmation-row-0140",
+    "parti-confirmation-row-0148",
+    "parti-confirmation-row-0149",
+    "parti-confirmation-row-0151",
+    "parti-confirmation-row-0167",
+    "parti-confirmation-row-0194",
+    "parti-confirmation-row-0228",
+    "parti-confirmation-row-0230",
+    "parti-confirmation-row-0236",
+    "parti-confirmation-row-0243",
+    "parti-confirmation-row-0245",
+    "parti-confirmation-row-0254",
+    "parti-confirmation-row-0267",
+    "parti-confirmation-row-0288",
+    "parti-confirmation-row-0320",
+    "parti-confirmation-row-0369",
+    "parti-confirmation-row-0375",
+    "parti-confirmation-row-0402",
+    "parti-confirmation-row-0423",
+    "parti-confirmation-row-0472",
+    "parti-confirmation-row-0485",
+    "parti-confirmation-row-0490",
+    "parti-confirmation-row-0504",
+    "parti-confirmation-row-0512",
+    "parti-confirmation-row-0517",
+    "parti-confirmation-row-0553",
+    "parti-confirmation-row-0560",
+    "parti-confirmation-row-0577",
+    "parti-confirmation-row-0620",
+    "parti-confirmation-row-0666",
+    "parti-confirmation-row-0668",
+    "parti-confirmation-row-0712",
+    "parti-confirmation-row-0718",
+    "parti-confirmation-row-0722",
+    "parti-confirmation-row-0729",
+    "parti-confirmation-row-0755",
+    "parti-confirmation-row-0763",
+    "parti-confirmation-row-0764",
+    "parti-confirmation-row-0805",
+    "parti-confirmation-row-0810",
+    "parti-confirmation-row-0813",
+    "parti-confirmation-row-0814",
+    "parti-confirmation-row-0832",
+    "parti-confirmation-row-0835",
+    "parti-confirmation-row-0894",
+    "parti-confirmation-row-0903",
+    "parti-confirmation-row-0946",
+    "parti-confirmation-row-0985",
+    "parti-confirmation-row-0987",
+    "parti-confirmation-row-1006",
+    "parti-confirmation-row-1010",
+    "parti-confirmation-row-1023",
+    "parti-confirmation-row-1034",
+    "parti-confirmation-row-1044",
+    "parti-confirmation-row-1072",
+    "parti-confirmation-row-1077",
+    "parti-confirmation-row-1106",
+    "parti-confirmation-row-1107",
+    "parti-confirmation-row-1139",
+    "parti-confirmation-row-1221",
+    "parti-confirmation-row-1225",
+    "parti-confirmation-row-1231",
+    "parti-confirmation-row-1234",
+    "parti-confirmation-row-1251",
+    "parti-confirmation-row-1259",
+    "parti-confirmation-row-1260",
+    "parti-confirmation-row-1323",
+    "parti-confirmation-row-1324",
+    "parti-confirmation-row-1362",
+    "parti-confirmation-row-1397",
+    "parti-confirmation-row-1401",
+    "parti-confirmation-row-1449",
+    "parti-confirmation-row-1451",
+    "parti-confirmation-row-1456",
+    "parti-confirmation-row-1457",
+    "parti-confirmation-row-1459",
+    "parti-confirmation-row-1462",
+    "parti-confirmation-row-1465",
+    "parti-confirmation-row-1513",
+    "parti-confirmation-row-1525",
+    "parti-confirmation-row-1527",
+    "parti-confirmation-row-1591",
+    "parti-confirmation-row-1603",
+    "parti-confirmation-row-1606",
+    "parti-confirmation-row-1614",
+    "parti-confirmation-row-1627",
+    "parti-confirmation-row-1630"
+  ],
+  "source_sizes": [
+    1,
+    4,
+    16,
+    36,
+    64,
+    144,
+    256,
+    400,
+    576,
+    1024,
+    1600,
+    2304,
+    4096
+  ],
+  "count_order": [
+    "eligible",
+    "same_closer",
+    "mirror_closer",
+    "tie"
+  ],
+  "missing_score": "NaN if eligible == 0",
+  "fields": {
+    "s1_cell_mass": {
+      "dtype": "<f4",
+      "axes": [
+        "layer",
+        "head",
+        "read",
+        "cfg",
+        "view",
+        "cell"
+      ],
+      "shape": [
+        32,
+        16,
+        13,
+        2,
+        2,
+        4
+      ],
+      "byte_offset": 0,
+      "byte_length": 425984
+    },
+    "s2_cell_mass": {
+      "dtype": "<f4",
+      "axes": [
+        "layer",
+        "head",
+        "read",
+        "cfg",
+        "view",
+        "cell"
+      ],
+      "shape": [
+        32,
+        16,
+        13,
+        2,
+        2,
+        16
+      ],
+      "byte_offset": 425984,
+      "byte_length": 1703936
+    },
+    "source_sink_mass": {
+      "dtype": "<f4",
+      "axes": [
+        "layer",
+        "head",
+        "read",
+        "cfg",
+        "view",
+        "source"
+      ],
+      "shape": [
+        32,
+        16,
+        13,
+        2,
+        2,
+        13
+      ],
+      "byte_offset": 2129920,
+      "byte_length": 1384448
+    },
+    "source_sink_count": {
+      "dtype": "<f4",
+      "axes": [
+        "layer",
+        "head",
+        "read",
+        "cfg",
+        "view",
+        "source"
+      ],
+      "shape": [
+        32,
+        16,
+        13,
+        2,
+        2,
+        13
+      ],
+      "byte_offset": 3514368,
+      "byte_length": 1384448
+    },
+    "stays_score": {
+      "dtype": "<f4",
+      "axes": [
+        "layer",
+        "head",
+        "read",
+        "cfg"
+      ],
+      "shape": [
+        32,
+        16,
+        13,
+        2
+      ],
+      "byte_offset": 4898816,
+      "byte_length": 53248
+    },
+    "stays_counts": {
+      "dtype": "u1",
+      "axes": [
+        "layer",
+        "head",
+        "read",
+        "cfg",
+        "count"
+      ],
+      "shape": [
+        32,
+        16,
+        13,
+        2,
+        4
+      ],
+      "byte_offset": 4952064,
+      "byte_length": 53248
+    }
+  }
+}
