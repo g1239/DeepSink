@@ -1,0 +1,13 @@
+{
+  "text_encoder": "FLAN-T5-XL",
+  "training_images": 118287,
+  "batch": 128,
+  "precision": "bfloat16",
+  "weight_decay": 0.05,
+  "peak_lr": 0.0003,
+  "warmup_fraction": 0.03,
+  "schedule_epochs": 60,
+  "schedule_updates": 55448,
+  "analysis_updates": 18483,
+  "seeds": {"A": 20261106, "B": 20261107, "C": 20261116}
+}

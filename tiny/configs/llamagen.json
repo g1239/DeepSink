@@ -1,0 +1,15 @@
+{
+  "parameter_count": "45.4M",
+  "depth": 8,
+  "width": 512,
+  "heads": 8,
+  "grid_side": 16,
+  "positions": 256,
+  "vocabulary": 16384,
+  "tokenizer": "LlamaGen VQ",
+  "text_slots": 120,
+  "betas": [0.9, 0.95],
+  "clip": 1.0,
+  "microbatch": 32,
+  "arms": ["baseline"]
+}

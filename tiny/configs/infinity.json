@@ -1,0 +1,51 @@
+{
+  "parameter_count": "40.5M",
+  "depth": 8,
+  "width": 512,
+  "heads": 4,
+  "scales": [
+    1,
+    2,
+    4,
+    6,
+    8,
+    12,
+    16
+  ],
+  "positions": 521,
+  "bits": 32,
+  "tokenizer": "Infinity BSQ",
+  "betas": [
+    0.9,
+    0.97
+  ],
+  "clip": 5.0,
+  "microbatch": 8,
+  "arms": {
+    "baseline": {
+      "position": "2D RoPE"
+    },
+    "prope50": {
+      "position": "2D RoPE",
+      "high_frequency_fraction_per_axis": 0.5
+    },
+    "nope": {
+      "position": "NoPE"
+    },
+    "fixed": {
+      "registers": 4,
+      "dynamic": false
+    },
+    "dynamic": {
+      "registers": 4,
+      "dynamic": true
+    },
+    "sink_bias": {
+      "initial_logit": 0.0
+    },
+    "output_gate": {
+      "initial_logit": 12.0,
+      "precision": "float32"
+    }
+  }
+}
