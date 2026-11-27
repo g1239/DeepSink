@@ -4,12 +4,13 @@ const layers = 32;
 const heads = 16;
 const steps = 13;
 const earlyMassLimit = 0.4;
+const sourceAxisTitle = "Source grid (side × side)";
 // Visible-cell 99th percentiles in the flip bundle, pooled over heads, reads, CFG and views.
 // Round each endpoint to the displayed 0.1 percentage point.
 const cellMassLimits = { 2: 0.308, 4: 0.068 };
 const packed = steps * (steps + 1) / 2;
 function percent(fraction) {
-  if (fraction === 0) return "0";
+  if (fraction === 0) return "0%";
   if (fraction < .001) return "<0.1%";
   return `${Number((fraction * 100).toFixed(1))}%`;
 }
@@ -17,7 +18,7 @@ const triangular = (step) => step * (step + 1) / 2;
 
 let census;
 let flip;
-let sizes;
+let sourceSides;
 let cells;
 let selectedCell;
 let summaryKey;
@@ -56,7 +57,7 @@ function flipSite(headId, step, cfg) {
 }
 
 function sourceLabel(source) {
-  const side = Math.sqrt(sizes[source]);
+  const side = sourceSides[source];
   return `${side}×${side}`;
 }
 
@@ -172,15 +173,12 @@ function topTick(max) {
 
 function renderBars(mass, count) {
   const chart = $("bar-chart");
+  const barDetail = $("bar-detail");
   const max = Math.max(...mass);
-  chart.hidden = max === 0;
-  $("bar-caption").hidden = chart.hidden;
-  if (chart.hidden) {
-    chart.replaceChildren();
-    $("bar-detail").textContent = `No sinks for this head at step ${state.step}. Try another step or head.`;
-    return;
-  }
-  const peak = topTick(max);
+  const empty = max === 0;
+  chart.classList.toggle("bar-empty", empty);
+  if (empty) barDetail.textContent = `No sinks for this head at step\u00a0${state.step}. Try another step or head.`;
+  const peak = empty ? .1 : topTick(max);
   const guides = el("div", "bar-guides");
   guides.setAttribute("aria-hidden", "true");
   for (const fraction of [peak, peak / 2, 0]) {
@@ -195,11 +193,11 @@ function renderBars(mass, count) {
     button.type = "button";
     const track = el("span", "bar-track");
     const mark = el("span", "bar-mark");
-    const axis = el("span", "bar-grid-size", grid);
+    const axis = el("span", "bar-grid-size", sourceSides[source]);
     const detail = source <= state.step
       ? `${grid} (s${source}) · ${percent(mass[source])} mass · ${Number(count[source].toFixed(2))} mean sinks`
       : `${grid} (s${source}) · Not visible at step ${state.step}`;
-    button.disabled = source > state.step;
+    button.disabled = empty || source > state.step;
     button.title = detail;
     button.setAttribute("aria-label", detail);
     if (!button.disabled) {
@@ -208,7 +206,7 @@ function renderBars(mass, count) {
       const show = () => {
         columns.querySelector(".is-current")?.classList.remove("is-current");
         button.classList.add("is-current");
-        $("bar-detail").textContent = detail;
+        barDetail.textContent = detail;
       };
       for (const event of ["pointerenter", "focus", "click"]) button.addEventListener(event, show);
       if (source === mass.indexOf(max)) show();
@@ -216,7 +214,7 @@ function renderBars(mass, count) {
     button.append(track, axis);
     columns.append(button);
   }
-  chart.replaceChildren(guides, columns);
+  chart.replaceChildren(guides, columns, el("p", "bar-x-title", sourceAxisTitle));
 }
 
 function svgElement(tag, attributes = {}) {
@@ -257,10 +255,8 @@ function renderHeatmap(mass) {
     rows.append(row);
   }
   const labels = el("div", "heat-sizes");
-  for (let source = 0; source < steps; source++) {
-    labels.append(el("span", "bar-grid-size", sourceLabel(source)));
-  }
-  $("heatmap").replaceChildren(rows, labels, el("p", "heat-x-title", "Source grid"));
+  for (const side of sourceSides) labels.append(el("span", "bar-grid-size", side));
+  $("heatmap").replaceChildren(rows, labels, el("p", "heat-x-title", sourceAxisTitle));
 }
 
 function renderFlip(headId) {
@@ -271,7 +267,7 @@ function renderFlip(headId) {
   $("strongest-legend").hidden = eligible === 0;
   const flipScale = $("flip-scale");
   flipScale.hidden = state.step < 1;
-  flipScale.textContent = `Color reaches its darkest shade at ${percent(cellMassLimits[2])} for 2×2 and ${percent(cellMassLimits[4])} for 4×4 (99th percentiles).`;
+  flipScale.textContent = `Darkest shade (99th percentiles) · 2×2 ${percent(cellMassLimits[2])}, 4×4 ${percent(cellMassLimits[4])}.`;
   const detail = $("cell-detail");
   detail.hidden = state.step < 2;
   detail.textContent = "Hover or tap a 4×4 cell to see its attention.";
@@ -279,12 +275,19 @@ function renderFlip(headId) {
   for (const [view, target] of views.entries()) {
     target.replaceChildren();
     for (const [side, source, values] of fields) {
-      if (source > state.step) continue;
+      const size = `${side}×${side}`;
+      const slot = el("div", "cell-map-slot");
+      slot.append(el("span", "cell-map-label", size));
+      target.append(slot);
+      if (source > state.step) {
+        slot.append(el("p", "cell-map-placeholder", `${size} from step ${source}`));
+        continue;
+      }
       const map = el("div", "cell-map");
       map.dataset.size = side;
       map.style.setProperty("--side", side);
       map.setAttribute("role", "group");
-      map.setAttribute("aria-label", `${side}×${side} grid`);
+      map.setAttribute("aria-label", `${size} grid`);
       const area = side * side;
       const offset = (site * 2 + view) * area;
       const cellsForView = values.subarray(offset, offset + area);
@@ -310,14 +313,13 @@ function renderFlip(headId) {
         }
         map.append(cell);
       }
-      target.append(map);
+      slot.append(map);
     }
-    if (state.step === 0) target.append(el("p", "chart-note", "2×2 and 4×4 grids are not visible."));
   }
 
   $("flip-result").textContent = eligible
     ? `Same cell closer in ${same} of ${eligible} prompts`
-    : "no 2×2 sink at this step";
+    : "No 2×2 sink at this step";
 }
 
 function render() {
@@ -365,7 +367,7 @@ async function start() {
     flip = Object.fromEntries(["s1_cell_mass", "s2_cell_mass", "stays_counts", "stays_score"].map((name) => [
       name, field(flipData.binary, flipData.index.fields[name]),
     ]));
-    sizes = censusData.index.source_sizes;
+    sourceSides = censusData.index.source_sizes.map(Math.sqrt);
     buildHeadGrid();
     bindControls();
     render();

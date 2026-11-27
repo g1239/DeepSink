@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// With the site served locally, run node tools/check.mjs [--screenshots].
+// With the site served locally, run node tools/check.mjs [--screenshots | --browser-screenshots].
 // Install Playwright or set PLAYWRIGHT_MODULE to its index.mjs. Use --data-only for the binary check.
 import assert from "node:assert/strict";
-import { readFileSync, mkdirSync } from "node:fs";
+import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const data = new URL("../static/data/", import.meta.url);
@@ -15,8 +15,9 @@ const flip = read(flipIndex.binary);
 const args = process.argv.slice(2);
 const subtitle = "Attention sinks in next-scale visual autoregression are anchored and aging: early sinks are fixed by the model's grid yet carry image content, and each frozen KV cache we follow, from 4×4 to 24×24, shifts scale by scale from synthesizing new content to referencing what the image already contains.";
 const findingTwo = "Mirror the image and the 2×2 sinks stay put: a sink's original cell predicts its attention after the flip better than the mirror cell on 96/96 prompts; mirror the query's RoPE phase and they move (192/192). Yet they are not empty: 9.2% of the scale's slots carry 60% of its transferable content effect.";
+const barCaption = "Sink mass (% of all attention) by source grid · Mean over 96 inputs per dataset.";
 function displayPercent(value) {
-  if (value === 0) return "0";
+  if (value === 0) return "0%";
   if (value * 100 < .1) return "<0.1%";
   return `${Math.round(value * 1000) / 10}%`;
 }
@@ -110,7 +111,7 @@ async function checkFlip(page, { headId, step, cfg }) {
   const [score] = readFlipField("stays_score", site);
   assert.equal(await page.locator("#flip-result").textContent(), eligible
     ? `Same cell closer in ${same} of ${eligible} prompts`
-    : "no 2×2 sink at this step");
+    : "No 2×2 sink at this step");
   assert.equal(await page.locator("#strongest-legend").isVisible(), eligible > 0);
   if (eligible > 0) {
     assert.equal(await page.locator("#strongest-legend").textContent(), "outline: cell with the highest mean attention");
@@ -158,6 +159,88 @@ async function revealPage(page) {
   await page.locator("img:visible").evaluateAll((images) => Promise.all(images.map((image) => image.decode())));
 }
 
+async function checkEmptyBarChart(page, step) {
+  const chart = page.locator("#bar-chart.bar-empty");
+  const detail = page.locator("#bar-detail");
+  assert.equal(await chart.isVisible(), true);
+  assert.equal(await page.locator("#bar-caption").innerText(), barCaption);
+  assert.deepEqual(await chart.locator(".bar-guide span").allTextContents(), ["10%", "5%", "0%"]);
+  assert.equal(await chart.locator(".bar-mark").count(), 0);
+  assert.equal(await detail.innerText(), `No sinks for this head at step\u00a0${step}. Try another step or head.`);
+  const frame = await chart.locator(".bar-guides").boundingBox();
+  const message = await detail.boundingBox();
+  assert.ok(message.y >= frame.y && message.y + message.height <= frame.y + frame.height);
+}
+
+async function checkBrowserLayout(page, width, height, screenshot) {
+  const mobile = width === 390;
+  const measurements = [];
+  const slider = page.locator("#step");
+  const branch = page.locator("#cfg");
+  const datasetButton = (dataset) => page.locator(`[data-dataset="${dataset}"]`);
+  let baseline;
+  await page.locator(".browser-link").click();
+  await page.mouse.move(0, 0);
+  for (const dataset of Object.keys(censusIndex.fields)) {
+    await datasetButton(dataset).click();
+    for (const cfg of ["0", "1"]) {
+      await branch.selectOption(cfg);
+      for (let step = 0; step <= 12; step++) {
+        await slider.fill(String(step));
+        const layout = await page.evaluate(() => {
+          const box = (selector) => document.querySelector(selector).getBoundingClientRect().toJSON();
+          const texts = [...document.querySelectorAll("#head-browser *")].filter((node) =>
+            node.getClientRects().length && (node.matches("select, input[type=number]") ||
+              [...node.childNodes].some((child) => child.nodeType === Node.TEXT_NODE && child.textContent.trim())));
+          return {
+            explorer: box("#explorer"), left: box(".selector-panel"), right: box(".browser-views"),
+            toolbar: box(".shared-controls"), heading: box("#browser-title"),
+            cellWidth: Math.min(...[...document.querySelectorAll(".head-cell")].map((cell) => cell.getBoundingClientRect().width)),
+            fontSize: Math.min(...texts.map((node) => parseFloat(getComputedStyle(node).fontSize))),
+            mapCount: document.querySelectorAll(".cell-map").length,
+            placeholders: [...document.querySelectorAll(".cell-map-placeholder")].map((node) => node.textContent),
+            scrollWidth: document.documentElement.scrollWidth,
+          };
+        });
+        const { explorer, left, right, toolbar, heading, cellWidth, fontSize, mapCount, placeholders, scrollWidth } = layout;
+        const label = `${width}×${height} ${dataset} CFG ${cfg} step ${step}`;
+        baseline ??= [explorer.height, left.height, right.height];
+        for (const [i, box] of [explorer, left, right].entries()) {
+          assert.ok(Math.abs(box.height - baseline[i]) < .1, `${label} height changed: ${box.height} vs ${baseline[i]}`);
+        }
+        assert.equal(scrollWidth, width, `${label} horizontal overflow`);
+        assert.ok(cellWidth >= 14 && fontSize >= 11.5, `${label} head cells ${cellWidth}px, text ${fontSize}px`);
+        assert.ok(toolbar.bottom <= Math.min(left.top, right.top), `${label} toolbar position`);
+        assert.equal(mapCount, 2 * Math.min(step, 2), label);
+        const missingMaps = step === 0 ? ["2×2 from step 1", "4×4 from step 2"] : step === 1 ? ["4×4 from step 2"] : [];
+        assert.deepEqual(placeholders, [...missingMaps, ...missingMaps], label);
+        if (mobile) {
+          assert.ok(right.top >= left.bottom, `${label} mobile stack`);
+        } else {
+          assert.ok(Math.abs(left.bottom - right.bottom) <= 40, `${label} column bottoms`);
+          assert.ok(explorer.height <= height && explorer.top >= 0 && explorer.bottom <= height, `${label} explorer viewport fit`);
+          if (width === 1440) assert.ok(heading.top >= 0, `${label} heading in view`);
+        }
+        measurements.push({ dataset, cfg, step, left, right, explorer, cellWidth, fontSize });
+      }
+    }
+  }
+  await datasetButton("COCO-96").click();
+  await branch.selectOption("0");
+  if (screenshot) {
+    await page.mouse.move(0, 0);
+    for (const step of width === 1440 ? [1, 6, 12] : [6]) {
+      await slider.fill(String(step));
+      const path = screenshot(`browser-${width}-step${step}`);
+      if (mobile) await page.locator("#head-browser").screenshot({ path, animations: "disabled" });
+      else await page.screenshot({ path, animations: "disabled" });
+    }
+  }
+  await slider.fill("4");
+  console.log(`${width}×${height}: all 52 layouts passed; explorer / selector / views heights ${baseline.map((n) => n.toFixed(1)).join(" / ")} px`);
+  return { width, height, measurements };
+}
+
 async function checkPage() {
   const modulePath = process.env.PLAYWRIGHT_MODULE;
   const { chromium } = await import(modulePath ? pathToFileURL(modulePath).href : "playwright");
@@ -167,13 +250,15 @@ async function checkPage() {
   const url = new URL(process.env.SITE_URL || "http://127.0.0.1:8765/");
   const screenshot = (name) => fileURLToPath(new URL(`../preview/${name}.png`, import.meta.url));
   const capture = args.includes("--screenshots");
-  if (capture) mkdirSync(new URL("../preview/", import.meta.url), { recursive: true });
-  for (const width of [1440, 390]) {
+  const captureBrowser = capture || args.includes("--browser-screenshots");
+  const layouts = [];
+  if (captureBrowser) mkdirSync(new URL("../preview/", import.meta.url), { recursive: true });
+  for (const [width, height] of [[1440, 900], [1280, 800], [390, 844]]) {
     const browser = await chromium.launch(launchOptions);
     try {
       const mobile = width === 390;
       const context = await browser.newContext({
-        viewport: { width, height: mobile ? 844 : 1000 },
+        viewport: { width, height },
         isMobile: mobile, hasTouch: mobile,
         permissions: ["clipboard-read", "clipboard-write"],
       });
@@ -206,12 +291,19 @@ async function checkPage() {
       assert.ok((await page.locator(".abstract-section p").textContent()).includes("beyond which the sinks no longer lead in carrying the reference"));
       assert.ok(!(await page.locator(".abstract-section p").textContent()).includes("beyond which the sinks stop carrying the reference"));
       assert.ok((await page.locator(".paper-figure figcaption").textContent()).includes("(C) As the frozen cache ages, its sinks build a coarse reference to existing image content."));
-      assert.equal(await page.locator("#bar-caption + #bar-chart + #bar-detail + .chart-note").textContent(), "Mean over 96 inputs per dataset.");
+      assert.equal(await page.locator("#bar-caption").textContent(), barCaption);
       assert.equal(await page.locator(".flip-panel .panel-heading-row + .flip-provenance").textContent(), "From a separate all-head capture: 96 Parti prompts, each image and its left–right mirror re-encoded.");
-      assert.equal(await page.locator(".flip-panel .flip-provenance + .chart-note").textContent(), "Attention per cell (% of all attention)");
+      assert.equal(await page.locator(".flip-unit").textContent(), "Attention per cell (% of all attention)");
       assert.equal(await page.locator(".browser-notes p").nth(0).textContent(), "Paper’s frozen-head result: the same cell is closer on 96/96 prompts.");
-      assert.ok((await page.locator(".browser-notes p").nth(1).textContent()).includes("separate all-head capture of 96 Parti prompts"));
+      assert.equal(await page.locator(".browser-notes p").nth(1).textContent(), "The Parti census uses generated histories; per-head values are descriptive.");
       const landingBytes = [...assets.values()].reduce((a, b) => a + b, 0);
+      await page.locator(".browser-link").click();
+      await page.mouse.move(0, 0);
+      await page.locator("#explorer").waitFor({ state: "visible" });
+      if (!mobile) {
+        const initial = await page.locator("#explorer").boundingBox();
+        assert.ok(initial.y >= 0 && initial.y + initial.height <= height, `${width}×${height} explorer after first click`);
+      }
       await revealPage(page);
       assert.equal(await page.locator("#cell-detail").textContent(), "Hover or tap a 4×4 cell to see its attention.");
       assert.equal(await page.locator(".head-cell").count(), 512);
@@ -253,39 +345,60 @@ async function checkPage() {
       assert.equal(heatZero, selectorZero);
       const plottedBars = await page.locator(".bar-columns").boundingBox();
       const plottedHeat = await page.locator(".heat-row").last().boundingBox();
-      assert.ok(plottedHeat.width >= plottedBars.width && Math.abs(plottedHeat.x - plottedBars.x) < 1);
-      assert.deepEqual(await page.locator(".heat-sizes span").allTextContents(),
-        await page.locator("#bar-chart .bar-grid-size").allTextContents());
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      if (mobile) {
+        assert.ok(plottedHeat.width >= plottedBars.width && Math.abs(plottedHeat.x - plottedBars.x) < 1);
+      } else {
+        assert.ok(plottedHeat.x >= plottedBars.x + plottedBars.width);
+      }
+      const sides = censusIndex.source_sizes.map((size) => String(Math.sqrt(size)));
+      for (const axis of [".bar-columns", ".heat-sizes"]) {
+        const labels = page.locator(`${axis} .bar-grid-size`);
+        assert.deepEqual(await labels.allTextContents(), sides);
+        assert.ok(await labels.evaluateAll((nodes) => nodes.every((node, i) => {
+          const { writingMode, transform, fontSize } = getComputedStyle(node);
+          return writingMode === "horizontal-tb" && transform === "none" && parseFloat(fontSize) >= 10.5 &&
+            (!i || nodes[i - 1].getBoundingClientRect().right <= node.getBoundingClientRect().left);
+        })));
+      }
+      assert.deepEqual(await page.locator(".bar-x-title, .heat-x-title").allTextContents(),
+        Array(2).fill("Source grid (side × side)"));
+      const scaleFive = page.locator(".bar-column").nth(5);
+      assert.match(await scaleFive.getAttribute("aria-label"), /^12×12 \(s5\)/);
+      assert.equal(await scaleFive.getAttribute("title"), await scaleFive.getAttribute("aria-label"));
+      assert.match(await page.locator(".heat-row").nth(5).locator("title").last().textContent(), /12×12 \(s5\)/);
+      await page.locator("#step").fill("1");
+      assert.equal(await page.locator("#selection-value").textContent(), "Layer 27, head 4 · 0%");
+      await checkEmptyBarChart(page, 1);
+      await page.locator("#step").fill("4");
+      layouts.push(await checkBrowserLayout(page, width, height, captureBrowser ? screenshot : null));
       await page.evaluate(() => window.scrollTo(0, 0));
 
-      if (capture) await page.screenshot({ path: screenshot(`page-${width}`), fullPage: true, animations: "disabled" });
+      if (capture && width !== 1280) await page.screenshot({ path: screenshot(`page-${width}`), fullPage: true, animations: "disabled" });
       if (!mobile) {
-        if (capture) await page.locator("#head-browser").screenshot({ path: screenshot("browser-layer27-head4") });
+        if (capture && width === 1440) await page.locator("#head-browser").screenshot({ path: screenshot("browser-layer27-head4") });
         await page.locator(".heat-row").nth(7).click();
         assert.equal(await page.locator("#step").inputValue(), "7");
         assert.equal(await page.locator("#flip-result").textContent(), "Same cell closer in 96 of 96 prompts");
         await page.locator("#step").fill("12");
         await checkSelector(page, "COCO-96", 12, 0, "early");
-        assert.equal(await page.locator("#selection-value").textContent(), "Layer 27, head 4 · 0");
-        assert.equal(await page.locator("#bar-chart").isVisible(), false);
-        assert.equal(await page.locator("#bar-detail").innerText(), "No sinks for this head at step 12. Try another step or head.");
+        assert.equal(await page.locator("#selection-value").textContent(), "Layer 27, head 4 · 0%");
+        await checkEmptyBarChart(page, 12);
         assert.equal(await page.locator("#heatmap").isVisible(), true);
         assert.deepEqual(await page.locator('[data-size="2"] span').allTextContents(), Array(8).fill("<0.1%"));
         assert.equal(await page.locator('[data-size="2"] span').first().evaluate((node) => node.style.backgroundColor),
           expectedColor(readFlipField("s1_cell_mass", (figureHead * 13 + 12) * 2)[0], cellLimits[2]));
         await page.locator("#step").fill("4");
         await selectHead(page, 0, 0);
-        if (capture) await page.locator("#head-browser").screenshot({ path: screenshot("browser-layer0-head0") });
+        if (capture && width === 1440) await page.locator("#head-browser").screenshot({ path: screenshot("browser-layer0-head0") });
         await page.locator(".head-cell[aria-selected=true]").press("ArrowRight");
         assert.equal(await page.locator("#head").inputValue(), "1");
         await page.locator('button[data-dataset="Parti-96"]').click();
         assert.match(await page.locator("#summary-note").textContent(), /Parti-96/);
         await page.locator("#step").fill("0");
         await checkSelector(page, "Parti-96", 0, 0, "early");
-        assert.equal(await page.locator("#bar-chart").isVisible(), false);
+        await checkEmptyBarChart(page, 0);
         assert.equal(await page.locator("#flip-maps .cell-map").count(), 0);
-        assert.equal(await page.locator("#flip-result").textContent(), "no 2×2 sink at this step");
+        assert.equal(await page.locator("#flip-result").textContent(), "No 2×2 sink at this step");
         await page.locator("#summary").selectOption("stays");
         await checkFlip(page, { headId: 4 * 16 + 13, step: 8, cfg: 0 });
         assert.equal(await page.locator("#identity-maps [data-size='2'] .strongest-sink").evaluate((node) =>
@@ -329,6 +442,9 @@ async function checkPage() {
     } finally {
       await browser.close();
     }
+  }
+  if (captureBrowser) {
+    writeFileSync(new URL("../preview/browser-layout.json", import.meta.url), JSON.stringify(layouts, null, 2) + "\n");
   }
 }
 

@@ -27,8 +27,8 @@ function loadAnimation(figure) {
   video.loop = true;
   video.playsInline = true;
   video.preload = "metadata";
-  video.width = 1200;
-  video.height = 900;
+  video.width = Number(image.getAttribute("width"));
+  video.height = Number(image.getAttribute("height"));
   video.setAttribute("aria-label", image.alt);
   video.addEventListener("loadedmetadata", () => {
     video.hidden = false;
