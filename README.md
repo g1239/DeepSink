@@ -10,6 +10,8 @@ Attention sinks in next-scale visual autoregression are anchored and aging: earl
 
 ## Installation
 
+Requires Python 3.10 or newer.
+
 ```sh
 pip install -e .
 ```
