@@ -40,7 +40,7 @@ function loadAnimation(figure) {
   }, { once: true });
   video.poster = `./static/media/${name}${page.animationVariant}-poster.png`;
   video.src = `./static/media/${name}${page.animationVariant}.mp4`;
-  figure.append(video);
+  image.after(video);
 }
 
 const animations = new IntersectionObserver((entries) => {

@@ -29,7 +29,7 @@
       <div class="container">
         <div class="publication-title-group has-text-centered">
           <h1 class="title publication-title"><span>Anchored and Aging:</span> <span>A Deep Dive into What Attention Sinks Do in Next-Scale Visual Autoregression</span></h1>
-          <p class="publication-subtitle">Attention sinks in next-scale visual autoregression are anchored and aging: early sinks are fixed by the model's grid yet carry image content, and each frozen KV cache we follow, from 4×4 to 24×24, shifts scale by scale from synthesizing new content to referencing what the image already contains.</p>
+          <p class="publication-subtitle">In next-scale image generators, attention sinks are not idle outlets. They are where the model reads back its own past.</p>
           <p class="publication-authors"><span class="author-block">Ziyang Wang<sup>1</sup></span>,
             <span class="author-block">Chenxu Yao<sup>1</sup></span>,
             <span class="author-block">Yu Tian<sup>2</sup></span>,
@@ -59,16 +59,47 @@
       </div>
     </div>
   </section>
-
   <section class="hero teaser" aria-label="Paper overview">
     <div class="hero-body">
       <div class="container">
         <figure class="paper-figure">
-          <img src="./static/media/overview.webp" width="1980" height="1264" fetchpriority="high"
-               alt="Figure 1. An overview of how early attention sinks differ from later sinks, stay anchored to the grid, and carry a reference to existing image content.">
+          <a class="figure-zoom" href="./static/media/overview.webp" target="_blank" rel="noopener">
+            <img src="./static/media/overview.webp" width="1980" height="1264" fetchpriority="high"
+                 alt="Figure 1. An overview of how early attention sinks differ from later sinks, stay anchored to the grid, and carry a reference to existing image content.">
+          </a>
           <figcaption>Attention sinks in next-scale generation. At left, each scale writes K/V once for every finer scale to read. (A) At the final step, the newest grid leads in count and the first two scales in mass. (B) Early sinks stay fixed when the image is mirrored and move when the query phase is mirrored, yet still carry image content. (C) As the frozen cache ages, its sinks build a coarse reference to existing image content.</figcaption>
         </figure>
-        <p class="tagline">In next-scale image generators, attention sinks are not idle outlets. They are where the model reads back its own past.</p>
+        <p class="figure-links"><a href="./static/media/overview.webp" target="_blank" rel="noopener">Open full size</a> · <a href="#background">New to attention sinks? Start with the background</a></p>
+      </div>
+    </div>
+  </section>
+  <section class="section background-section" id="background" aria-labelledby="background-title">
+    <div class="container">
+      <h2 id="background-title" class="title">Background in 30 seconds</h2>
+      <div class="background-layout">
+        <figure class="background-figure">
+          <img src="./static/media/primer.webp" loading="lazy" width="928" height="824"
+               alt="Three token grids, 2×2, 4×4 and 12×12, stacked from coarse to fine. Each grid's keys and values are written once and read by every finer scale. Pink cells mark sinks; the 2×2 grid holds the strongest ones.">
+          <figcaption>Schematic. Pink cells are sinks; darker means more attention.</figcaption>
+        </figure>
+        <ol class="background-steps">
+          <li><strong>Next-scale generation.</strong> Infinity-2B builds an image in 13 steps, from a 1×1 token map to 64×64. Each step predicts every token of the next, finer grid in parallel.</li>
+          <li><strong>Written once, read many times.</strong> A scale's keys and values (K/V) are computed once and never updated. Every later step attends to all cached scales and to itself in a single softmax: 10,521 keys at the final step.</li>
+          <li><strong>Attention sinks.</strong> A few keys draw a disproportionate share of attention whatever the query looks for. Here a key is a sink if it gets at least 4× the uniform share on average and more than 2× from most queries, with uniform meaning 1/N over all N visible keys.</li>
+          <li><strong>Why this setting.</strong> In a text sequence the first token is the first position, the first key written and a fixed piece of content all at once. Next-scale prediction separates the three, so each can be tested on its own.</li>
+        </ol>
+      </div>
+      <div class="compare-table table-wrap">
+        <table>
+          <caption>How next-scale sinks differ from the usual account of language-model sinks</caption>
+          <thead><tr><th scope="col"></th><th scope="col">Language models (no-op account)</th><th scope="col">Next-scale models (this work)</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Where</th><td>First tokens</td><td>A few strong early sinks on the grid; many weak later ones</td></tr>
+            <tr><th scope="row">Why there</th><td>Massive activations, large key norm</td><td>Position phase on identical inputs; query and key norms are fixed by ℓ<sub>2</sub> normalization</td></tr>
+            <tr><th scope="row">Value</th><td>Small; removable without consequence</td><td>Normal norms; carry content and a shared write</td></tr>
+            <tr><th scope="row">Over time</th><td>Role tied to the slot</td><td>One frozen cache, read differently as it ages</td></tr>
+          </tbody>
+        </table>
       </div>
     </div>
   </section>
@@ -79,43 +110,133 @@
       <p>Attention sinks are tokens that draw a disproportionate share of attention. Frontier LLMs now handle them by design, after their sinks were dissected. Next-scale visual autoregression, a leading route to image generation, needs the same groundwork. It also makes sinks easier to isolate. A 1D sequence ties position, write time and content together. Next-scale prediction separates them: each scale occupies a 2D grid whose cells are free to hold different image content, and its KV cache is written once and read by every finer scale. Prior studies locate sinks and test how generation reacts to perturbations. Caching methods keep the earliest scales, but why this works remains open. Tools built for LLM sinks can mislead here because one softmax normalizes over scales of very different sizes. We build an analysis lens with separate controls for position, write time and content. Across all 512 heads of Infinity-2B, it shows that sinks are anchored and aging. Early sinks follow the model's grid when the image content moves, and they still carry image content. As finer scales are added, each frozen cache we follow, from 4x4 to 24x24, shifts step by step from synthesizing new content to serving as a coarse reference to what the image already contains. The same pattern holds in four further next-scale models (Infinity-8B, STAR, Switti and the autoregressive-diffusion hybrid HART), with a model-specific grid beyond which the sinks no longer lead in carrying the reference. Sinks in next-scale models are thus not idle outlets but where the model reads back its own past, a prior that future architectures for next-scale prediction should build on.</p>
     </div>
   </section>
+  <section class="section lens-section" id="lens" aria-labelledby="lens-title">
+    <div class="container">
+      <h2 id="lens-title" class="title">How we tell position, write time and content apart</h2>
+      <p class="section-lead">The analysis lens gives each property its own control. It uses only real images and the model's own caches.</p>
+      <div class="lens-grid">
+        <article class="lens-card lens-position">
+          <p class="lens-question">Is a sink bound to its grid cell or to the content there?</p>
+          <h3>Mirror the image</h3>
+          <p>Flip each image left–right before the tokenizer and encode it again. The content moves to the mirror cell while the model's coordinates stay. Reconstruction quality is preserved (LPIPS 0.021 vs. 0.026).</p>
+        </article>
+        <article class="lens-card lens-time">
+          <p class="lens-question">Does a cache keep one role throughout generation?</p>
+          <h3>Follow one frozen cache</h3>
+          <p>A scale's K/V never changes after it is written, so any change between two steps lies in how it is read. We follow each cache from the step that writes it to the final step and compare caches at equal age.</p>
+        </article>
+        <article class="lens-card lens-content">
+          <p class="lens-question">What do the sinks carry?</p>
+          <h3>Swap what the sinks write</h3>
+          <p>Replace the sinks' values and keep their attention weights: with another image's values, with an average over images, or with zeros. Then read out how far the next-step prediction moves.</p>
+        </article>
+      </div>
+      <p class="lens-yardstick"><strong>One yardstick.</strong> Sinks are measured as a share of all visible keys, which lets scales compare even though their key counts span four orders of magnitude. Measured within one scale instead, an 8×8 scale that receives 0.076% of all attention can still show a peak five times its internal uniform level.</p>
+    </div>
+  </section>
 
   <section class="section findings-section" aria-labelledby="findings-title">
     <div class="container">
       <h2 id="findings-title" class="title">Three findings</h2>
       <article class="finding finding-count">
         <div class="finding-text">
-          <h3>Sink count and mass tell different stories.</h3>
-          <p>Early and later sinks are different objects. Count the sinks and the newest grid dominates; weigh them and the two earliest scales (1×1, 2×2) still hold 65–69% of all sink mass at the final step, with only 7–8% of the count. One early sink weighs 41–47 times a current-scale sink, and the two kinds come mainly from different layers (24–31 vs. 0–7).</p>
+          <p class="finding-label">Finding 1 · Where the sinks are</p>
+          <h3>A few early sinks take most of the sink attention.</h3>
+          <p class="finding-plain">Count the sinks and the newest, largest grid seems to dominate. Weigh them by attention and the picture reverses: the 1×1 and 2×2 scales hold two-thirds of all sink attention at the final step. Early and later sinks are two different populations.</p>
+          <details class="finding-details">
+            <summary>Details from the paper</summary>
+            <p>Early and later sinks are different objects. Count the sinks and the newest grid dominates; weigh them and the two earliest scales (1×1, 2×2) still hold 65–69% of all sink mass at the final step, with only 7–8% of the count. One early sink weighs 41–47 times a current-scale sink, and the two kinds come mainly from different layers (24–31 vs. 0–7).</p>
+            <p>Later sinks are many and individually weak. Between steps 8 and 12, the number of visible keys grows 7.03×, the current-scale sink count 6.29×, and their total mass stays constant (1.00×). <a href="#head-browser" data-preset="early-strong">See a strong early sink</a> or <a href="#head-browser" data-preset="many-weak">many weak ones</a> in the head browser.</p>
+          </details>
         </div>
         <figure class="finding-media">
           <img src="./static/media/finding1-countmass.webp" loading="lazy" width="1200" height="680"
                alt="At the final step, 1×1 and 2×2 account for 65–69% of sink mass and 7–8% of sink count.">
+          <figcaption>Share of the two earliest scales at the final step, in sink count and in sink attention.</figcaption>
         </figure>
       </article>
       <article class="finding finding-flip">
         <div class="finding-text">
-          <h3>Early sinks are anchored to the grid.</h3>
-          <p>Mirror the image and the 2×2 sinks stay put: a sink's original cell predicts its attention after the flip better than the mirror cell on 96/96 prompts; mirror the query's RoPE phase and they move (192/192). Yet they are not empty: 9.2% of the scale's slots carry 60% of its transferable content effect.</p>
+          <p class="finding-label">Finding 2 · Early sinks</p>
+          <h3>Early sinks are anchored to the grid, yet carry content.</h3>
+          <p class="finding-plain">Mirror the image and its content moves, but the 2×2 sinks stay in their cells. Mirror only the position encoding of the queries and the sinks move. The position decides where an early sink sits; what it writes still depends on the image.</p>
+          <details class="finding-details">
+            <summary>Details from the paper</summary>
+            <p>Mirror the image and the 2×2 sinks stay put: a sink's original cell predicts its attention after the flip better than the mirror cell on 96/96 prompts; mirror the query's RoPE phase and they move (192/192). Yet they are not empty: 9.2% of the scale's slots carry 60% of its transferable content effect.</p>
+            <p>The four 2×2 cells start from identical inputs, so in the first layer they differ only through their position phase, the RoPE rotation at each grid cell. Nearly all of the flip effect lives in the 2×2 scale (98.7%); from 4×4 on, sinks move with the current input.</p>
+          </details>
         </div>
         <figure class="finding-media" data-animation="flip">
           <img src="./static/media/flip-web-poster.png" loading="lazy" width="1200" height="900"
                alt="The 2×2 sink stays in the same cell when the image is mirrored.">
+          <figcaption>One prompt, one head. The dragon's wing moves to the left half; the strongest sink stays in the upper-right cell.</figcaption>
         </figure>
+        <div class="finding-extras">
+          <figure class="finding-extra">
+            <h4>Rewrite the position phase, and the sink moves</h4>
+            <img src="./static/media/finding2-qphase.webp" loading="lazy" width="1200" height="720"
+                 alt="Attention of the four 2×2 cells for layer 27, head 4 at step 4. Natively the right column holds 14.2% and 12.3%. With the queries' horizontal RoPE phase mirrored, the left column holds 14.5% and 12.1%. The peak moves in 192 of 192 generations, and MUSIQ and MANIQA show no measurable change.">
+            <figcaption>The phase is mirrored only while the 2×2 scale is computed (layers 0–27, all heads). Quality changes stay inside the native seed-to-seed gap; individual images can change composition.</figcaption>
+          </figure>
+          <figure class="finding-extra">
+            <h4>The position is fixed, but the values carry the image</h4>
+            <img src="./static/media/finding2-content.webp" loading="lazy" width="1200" height="720"
+                 alt="The 2×2 sink set fills 9.2% of its scale's slots and holds 53% of its attention; its values carry 60.2% of the scale's transferable content effect. After a background blur, the 2×2 sink sites overlap the original at 0.95 and 0.92, while 64×64 sink sites overlap at only 0.46 and 0.37.">
+            <figcaption>Swapping only the sink values with those of a blurred twin moves the next prediction toward the twin; swapping only the keys moves it less than 5% as far.</figcaption>
+          </figure>
+        </div>
       </article>
       <article class="finding finding-aging">
         <div class="finding-text">
-          <h3>Frozen caches age as the image grows.</h3>
-          <p>Every frozen cache from 4×4 to 24×24 ages: its alignment with new content falls from 0.62–0.73 at birth to 0.03–0.29 at the last step, while its alignment with a coarse view of what the image already contains reaches 0.69–0.98. Up to 16×16, the sinks carry this reference.</p>
+          <p class="finding-label">Finding 3 · Later sinks</p>
+          <h3>Each frozen cache changes role as the image grows.</h3>
+          <p class="finding-plain">When a cache is new, later steps use it to add new detail. As finer scales pile on top, the same unchanged cache is read as a coarse reminder of the layout the image already has. On coarse grids up to 16×16, the sinks carry this reminder.</p>
+          <details class="finding-details">
+            <summary>Details from the paper</summary>
+            <p>Every frozen cache from 4×4 to 24×24 ages: its alignment with new content falls from 0.62–0.73 at birth to 0.03–0.29 at the last step, while its alignment with a coarse view of what the image already contains reaches 0.69–0.98. Up to 16×16, the sinks carry this reference.</p>
+            <p>The heads that read a cache change when it stops being the current scale: its most-reading head changes in 100% of cases, and on the very same sink positions in 86–91%. At 20×20 and 24×24 the reference flows outside the sinks.</p>
+          </details>
         </div>
         <figure class="finding-media" data-animation="aging">
           <img src="./static/media/aging-web-poster.png" loading="lazy" width="1200" height="800"
                alt="Across cache ages 0 to 7, the whole 12×12 cache's alignment with new content falls from 0.70 to 0.11, while its fixed sinks' coarse reference alignment rises from 0.27 to 0.83.">
+          <figcaption><strong>The 12×12 cache as an example.</strong> We swap a cache's values with another image's and measure where the prediction moves (cosine, 1 = fully). Grey: toward that image's new detail at this step. Purple: toward the coarse layout the image had when the cache was written. Age counts the finer scales added since.</figcaption>
         </figure>
       </article>
     </div>
   </section>
-
+  <section class="section models-section" id="other-models" aria-labelledby="models-title">
+    <div class="container">
+      <h2 id="models-title" class="title">Beyond Infinity-2B</h2>
+      <p class="section-lead">We repeated the main measurements on four further pretrained next-scale text-to-image models with different tokenizers, position encodings and conditioning. Each ran at its native resolution and guidance on 96 prompts with two seeds and on 96 background-blur scenes.</p>
+      <div class="table-wrap">
+        <table class="models-table">
+          <thead>
+            <tr>
+              <th scope="col">Model</th>
+              <th scope="col">Two earliest scales: share of sink mass / count</th>
+              <th scope="col">2×2 sinks stay after a flip</th>
+              <th scope="col">12×12 cache, alignment with new content: birth → final step</th>
+              <th scope="col">Grids where the sinks carry more of the reference than the rest of the cache</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">STAR-T2I D30-1024</th><td>73.1% / 7.4%</td><td>96/96</td><td>0.62 → 0.19</td><td>4×4, 5×5</td></tr>
+            <tr><th scope="row">Switti-1024-AR</th><td>75.5% / 15.3%</td><td>96/96</td><td>0.63 → 0.04</td><td>4×4–7×7</td></tr>
+            <tr><th scope="row">HART-0.7B-1024<span class="model-note">autoregressive–diffusion hybrid</span></th><td>11.7% / 3.1%<sup>†</sup></td><td>96/96</td><td>0.51 → 0.11</td><td>4×4–12×12</td></tr>
+            <tr><th scope="row">Infinity-8B-1024</th><td>16.4% / 1.5%</td><td>96/96</td><td>0.55 → 0.03</td><td>6×6<sup>‡</sup></td></tr>
+            <tr class="this-paper"><th scope="row">Infinity-2B (main model)</th><td>65–69% / 7–8%</td><td>96/96</td><td>0.69 → 0.10</td><td>4×4–16×16</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="table-notes"><sup>†</sup> Among visual sinks. HART's 300 text-conditioning slots hold most of the sink mass (their padding takes 84%), and its first cached visual grid is 2×2. <sup>‡</sup> Infinity-8B packs 2×2 VAE cells into one position, so its 6×6 source covers the 12×12 VAE grid; this entry rests on the native readout. The Infinity-2B new-content values are for COCO-96; the animation in Finding 3 averages COCO-96 and Parti-96 (0.70 → 0.11).</p>
+      <ul class="models-summary">
+        <li>In every model the two earliest visual scales take 4–11 times as large a share of sink mass as of sink count. Their 2×2 sinks stay in their cell after a flip, and swapping only their values moves the prediction toward the donor image.</li>
+        <li>Every cache turns away from new content as it ages: at birth the whole source aligns with new content at 0.46–0.88, at the final step at 0.02–0.35.</li>
+        <li>The coarsest caches concentrate the reference in their sinks. The grid at which the rest of the cache takes over depends on the model: after 5×5 in STAR, 7×7 in Switti, 12×12 in HART and 16×16 in Infinity-2B.</li>
+      </ul>
+    </div>
+  </section>
   <section class="section browser-section" id="head-browser" aria-labelledby="browser-title">
     <div class="container">
       <header class="section-heading">
@@ -126,11 +247,11 @@
       <noscript><p class="browser-status">Enable JavaScript to use the head browser.</p></noscript>
       <div class="explorer" id="explorer" hidden>
         <div class="browser-panel shared-controls" aria-label="Shared view controls">
-          <label class="step-control" for="step">
+          <label class="step-control" for="step" title="Step r predicts the r-th grid (0 = 1×1, 12 = 64×64) and reads every earlier grid's cache">
             <span>Read step <output id="step-value" for="step">4</output></span>
             <input type="range" id="step" min="0" max="12" value="4">
           </label>
-          <label class="cfg-control" for="cfg">
+          <label class="cfg-control" for="cfg" title="Classifier-free guidance runs each step twice, with and without the text prompt">
             <span>CFG branch</span>
             <span class="select is-fullwidth">
               <select id="cfg"><option value="0">Conditional</option><option value="1">Unconditional</option></select>
@@ -214,13 +335,30 @@
           </section>
         </div>
       </div>
+      <div class="browser-guide">
+        <div class="guide-presets">
+          <h3>Where to start</h3>
+          <ul>
+            <li><button type="button" class="preset-button" data-preset="anchored">An anchored 2×2 sink</button> <span>Layer 27, head 4, step 4. The right column of the 2×2 grid holds the sinks, in the original and in the mirrored image alike.</span></li>
+            <li><button type="button" class="preset-button" data-preset="early-strong">A strong early sink</button> <span>Layer 29, head 7, step 12. Five keys on the 1×1 and 2×2 grids take 63% of this head's attention (COCO-96).</span></li>
+            <li><button type="button" class="preset-button" data-preset="many-weak">Many weak sinks</button> <span>Layer 2, head 12, step 12. About 970 sinks on the 64×64 grid share 58% of its attention, under 0.1% each.</span></li>
+          </ul>
+        </div>
+        <div class="guide-reading">
+          <h3>How to read it</h3>
+          <ul>
+            <li><strong>Read step</strong> <em>r</em> is the step that predicts the <em>r</em>-th grid, from 0 (1×1) to 12 (64×64). It reads the caches of all earlier grids, so the step-by-grid map is a triangle.</li>
+            <li><strong>Early sink mass</strong> is the attention that sinks on the 1×1 and 2×2 grids receive. Move the slider to step 12: layers 24–31 then produce 67–68% of the early-sink mass, while 60–62% of the current-scale sinks come from layers 0–7.</li>
+            <li><strong>Mirror the image</strong> compares the 2×2 and 4×4 cells of the same head for an image and its mirror. A sink that stays in its cell is anchored to the grid; one that swaps sides follows the content.</li>
+          </ul>
+        </div>
+      </div>
       <div class="browser-notes">
         <p>Paper’s frozen-head result: the same cell is closer on 96/96 prompts.</p>
         <p>The Parti census uses generated histories; per-head values are descriptive.</p>
       </div>
     </div>
   </section>
-
   <section class="section takeaway-section" aria-labelledby="takeaway-title">
     <div class="container prose">
       <h2 id="takeaway-title" class="title">Engineering takeaway</h2>

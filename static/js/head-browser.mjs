@@ -358,6 +358,33 @@ function bindControls() {
   }
 }
 
+// Heads named on the page: Fig. 4a's anchored head, a layer-29 head whose 1×1 and 2×2 sinks
+// hold 62–63% of its attention at step 12, and the periodic-grid head of Appendix E.
+const presets = {
+  "anchored": { layer: 27, head: 4, step: 4, cfg: 0, dataset: "COCO-96", summary: "early" },
+  "early-strong": { layer: 29, head: 7, step: 12, cfg: 0, dataset: "COCO-96", summary: "early" },
+  "many-weak": { layer: 2, head: 12, step: 12, cfg: 0, dataset: "COCO-96", summary: "early" },
+};
+
+function syncControls() {
+  $("step").value = state.step;
+  $("cfg").value = state.cfg;
+  $("summary").value = state.summary;
+  for (const choice of document.querySelectorAll("[data-dataset]")) {
+    choice.setAttribute("aria-pressed", choice.dataset.dataset === state.dataset);
+  }
+}
+
+// Preset links outside the browser can fire before the data loads; start() renders the new state.
+for (const trigger of document.querySelectorAll("[data-preset]")) {
+  trigger.addEventListener("click", () => {
+    Object.assign(state, presets[trigger.dataset.preset]);
+    if (!census) return;
+    syncControls();
+    render();
+  });
+}
+
 async function start() {
   try {
     const [censusData, flipData] = await Promise.all([loadData("census"), loadData("flip-heads")]);
@@ -370,6 +397,7 @@ async function start() {
     sourceSides = censusData.index.source_sizes.map(Math.sqrt);
     buildHeadGrid();
     bindControls();
+    syncControls();
     render();
     $("explorer").hidden = false;
     $("browser-status").hidden = true;

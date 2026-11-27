@@ -13,6 +13,7 @@ const census = read(censusIndex.binary);
 const flipIndex = readIndex("flip-heads");
 const flip = read(flipIndex.binary);
 const args = process.argv.slice(2);
+const tagline = "In next-scale image generators, attention sinks are not idle outlets. They are where the model reads back its own past.";
 const subtitle = "Attention sinks in next-scale visual autoregression are anchored and aging: early sinks are fixed by the model's grid yet carry image content, and each frozen KV cache we follow, from 4×4 to 24×24, shifts scale by scale from synthesizing new content to referencing what the image already contains.";
 const findingTwo = "Mirror the image and the 2×2 sinks stay put: a sink's original cell predicts its attention after the flip better than the mirror cell on 96/96 prompts; mirror the query's RoPE phase and they move (192/192). Yet they are not empty: 9.2% of the scale's slots carry 60% of its transferable content effect.";
 const barCaption = "Sink mass (% of all attention) by source grid · Mean over 96 inputs per dataset.";
@@ -146,7 +147,7 @@ async function checkFlip(page, { headId, step, cfg }) {
 
 async function revealPage(page) {
   for (const finding of await page.locator(".finding").all()) {
-    await finding.locator("figure").scrollIntoViewIfNeeded();
+    for (const figure of await finding.locator("figure").all()) await figure.scrollIntoViewIfNeeded();
   }
   for (const video of await page.locator("video").all()) {
     await video.waitFor({ state: "visible" });
@@ -283,11 +284,16 @@ async function checkPage() {
       await page.goto(url.href, { waitUntil: "networkidle" });
       assert.equal(await page.locator('[data-link="video"]').isVisible(), false);
       assert.ok(!requests.some((path) => path.includes("/static/data/")));
-      assert.equal(await page.locator(".publication-subtitle").textContent(), subtitle);
+      assert.equal(await page.locator(".publication-subtitle").textContent(), tagline);
       for (const selector of ['meta[name="description"]', 'meta[property="og:description"]', 'meta[name="twitter:description"]']) {
         assert.equal(await page.locator(selector).getAttribute("content"), subtitle);
       }
-      assert.equal(await page.locator(".finding-flip .finding-text p").textContent(), findingTwo);
+      assert.equal(await page.locator(".finding-flip .finding-details p").first().textContent(), findingTwo);
+      assert.equal(await page.locator(".finding-details").count(), 3);
+      assert.equal(await page.locator(".models-table tbody tr").count(), 5);
+      assert.match(await page.locator(".models-table").textContent(), /autoregressive–diffusion hybrid/);
+      assert.match(await page.locator(".table-notes").textContent(), /Among visual sinks/);
+      assert.equal(await page.locator(".lens-card").count(), 3);
       assert.ok((await page.locator(".abstract-section p").textContent()).includes("beyond which the sinks no longer lead in carrying the reference"));
       assert.ok(!(await page.locator(".abstract-section p").textContent()).includes("beyond which the sinks stop carrying the reference"));
       assert.ok((await page.locator(".paper-figure figcaption").textContent()).includes("(C) As the frozen cache ages, its sinks build a coarse reference to existing image content."));
@@ -419,6 +425,11 @@ async function checkPage() {
           const headId = choices[random(choices.length)];
           seen.add(headId);
           await checkFlip(page, { headId, step, cfg });
+        }
+        for (const [preset, layer, head, step, value] of [["early-strong", 29, 7, 12, "63.4%"], ["many-weak", 2, 12, 12, "0%"], ["anchored", 27, 4, 4, "19.1%"]]) {
+          await page.locator(`.preset-button[data-preset="${preset}"]`).click();
+          assert.equal(await page.locator("#step").inputValue(), String(step));
+          assert.equal(await page.locator("#selection-value").textContent(), `Layer ${layer}, head ${head} · ${value}`);
         }
         await page.locator("#copy-bibtex").click();
         assert.equal(await page.evaluate(() => navigator.clipboard.readText()), await page.locator("#citation").textContent());
