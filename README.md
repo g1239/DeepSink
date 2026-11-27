@@ -1,4 +1,4 @@
-![Figure teaser](assets/teaser.png)
+![Figure 1: attention sinks in next-scale generation](assets/teaser.png)
 
 Attention sinks in next-scale visual autoregression are anchored and aging: early sinks are fixed by the model's grid yet carry image content, and each frozen KV cache we follow, from 4×4 to 24×24, shifts scale by scale from synthesizing new content to referencing what the image already contains.
 
