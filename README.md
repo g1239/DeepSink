@@ -1,6 +1,6 @@
-# Anchored and Aging: What Attention Sinks Do in Next-Scale Visual Autoregression
+# Anchored and Aging: A Deep Dive into What Attention Sinks Do in Next-Scale Visual Autoregression
 
-[arXiv](<ARXIV_URL>) · [Project page](https://g1239.github.io/DeepSink/) · [Head browser](https://g1239.github.io/DeepSink/#head-browser) · [Data](data/README.md)
+[arXiv](https://arxiv.org/abs/2612.01437) · [Project page](https://g1239.github.io/DeepSink/) · [Head browser](https://g1239.github.io/DeepSink/#head-browser) · [Data](data/README.md)
 
 ![Figure 1: attention sinks in next-scale generation](assets/teaser.png)
 
@@ -133,7 +133,7 @@ The census covers 96 COCO val2017 images and 96 PartiPrompts prompts, all 32 lay
 @article{wang2026anchored,
   title={Anchored and Aging: A Deep Dive into What Attention Sinks Do in Next-Scale Visual Autoregression},
   author={Wang, Ziyang and Yao, Chenxu and Tian, Yu and Lu, Qixi and Huang, Lei and Zeng, Xinyi and Zhang, Xianlin and Gao, Xiang and Zhu, Jiahao and Zhang, Xuling and Li, Xueming and Zhang, Yue},
-  journal={arXiv preprint arXiv:XXXX.XXXXX},
+  journal={arXiv preprint arXiv:2612.01437},
   year={2026}
 }
 ```
