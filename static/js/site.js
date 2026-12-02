@@ -1,5 +1,5 @@
 const page = {
-  links: { arxiv: "<ARXIV_URL>", code: "https://github.com/g1239/DeepSink", data: "https://github.com/g1239/DeepSink/releases/tag/data-v1", video: "" },
+  links: { arxiv: "https://arxiv.org/abs/2612.01437", code: "https://github.com/g1239/DeepSink", data: "https://github.com/g1239/DeepSink/releases/tag/data-v1", video: "" },
   showVideo: false,
   animationVariant: "-web",
   animations: { flip: true, aging: true },
